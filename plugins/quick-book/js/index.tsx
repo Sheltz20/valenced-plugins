@@ -72,14 +72,16 @@ export default plugin<{ jsonStorage: Settings }>({
 			},
 			configureSetup({
 				getPresets,
-				savePreset,
+				savePresets: presets => storage.set({ presets }),
 				getAhead,
 				setAhead: ahead => storage.set({ ahead }),
 				getAreas: savedAreas,
 				saveAreas,
+				getFavourites,
+				saveFavourites,
 				finish: () => storage.set({ setupDone: true }),
-				openFree: guildId =>
-					openMenu(guildId, presetsIn(guildId), undefined, 'now'),
+				openMenu: (guildId, page) =>
+					openMenu(guildId, presetsIn(guildId), undefined, page),
 			}),
 			welcome(),
 			startReminders(
@@ -137,6 +139,13 @@ const saveAreas = (guildId: string, areas: string[]) => {
 	storage.set({ areas: { [guildId]: areas } })
 }
 
+const getFavourites = (guildId: string) =>
+	(storage.cache as Settings | undefined)?.favourites?.[guildId] ?? []
+
+const saveFavourites = (guildId: string, favourites: Favourite[]) => {
+	storage.set({ favourites: { [guildId]: favourites } })
+}
+
 /** Offers the walkthrough once, to people who haven't used it yet */
 function welcome() {
 	const timer = setTimeout(() => {
@@ -175,10 +184,8 @@ function openMenu(
 			savedAreas: () => savedAreas(guildId),
 			saveAreas: areas => saveAreas(guildId, areas),
 			bookedIn: () => bookedIn(guildId),
-			savedFavourites: () =>
-				(storage.cache as Settings | undefined)?.favourites?.[guildId] ?? [],
-			saveFavourites: favourites =>
-				storage.set({ favourites: { [guildId]: favourites } }),
+			savedFavourites: () => getFavourites(guildId),
+			saveFavourites: favourites => saveFavourites(guildId, favourites),
 		},
 	})
 }

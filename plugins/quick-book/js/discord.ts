@@ -49,7 +49,7 @@ export const stores = () =>
 export const debug: Record<string, unknown> = { hooked: false }
 
 export const debugText = () =>
-	JSON.stringify({ version: '0.7.1', ...debug }, null, 2)
+	JSON.stringify({ version: '0.8.0', ...debug }, null, 2)
 
 /** Told where a booking was made, to know where to look for yours */
 let onBooked: ((guildId: string, channelId: string) => void) | undefined
@@ -357,3 +357,13 @@ export async function bookSpawn(
 		return false
 	}
 }
+
+/** Books a saved hunt */
+export const bookPreset = (preset: Preset, choice: Choice) =>
+	preset.findSpawn
+		? bookSpawn(
+				preset,
+				{ channelId: preset.channelId, name: preset.findSpawn },
+				choice,
+			)
+		: book(preset, choice)

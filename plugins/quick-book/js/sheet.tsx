@@ -16,7 +16,7 @@ import {
 	weekLabel,
 } from './booking'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
-import { book, debug, debugText, toast } from './discord'
+import { bookPreset, debug, debugText, toast } from './discord'
 import { Finder } from './finder'
 import { MyBookings } from './mine'
 import { ChoiceSteppers } from './stepper'
@@ -180,7 +180,7 @@ function QuickBookSheet({ presets: initial, save, start, page, finder }: SheetPr
 					onPress={async () => {
 						if (busy) return
 						setBusy(true)
-						if (await book(preset, choice)) {
+						if (await bookPreset(preset, choice)) {
 							recheckSoon()
 							ActionSheetActionCreators.hideActionSheet(SheetKey)
 						} else setBusy(false)

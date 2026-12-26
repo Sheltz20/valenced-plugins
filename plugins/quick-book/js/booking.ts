@@ -30,6 +30,8 @@ export interface Preset {
 	skip?: string[]
 	/** Weekdays with their own time. 0 is Sunday. */
 	byWeekday?: Record<string, Times>
+	/** Set up by hand, so the bot's own value for this spawn is looked up when booking */
+	findSpawn?: string
 	/** The command as sent, without the parts that belong to one session */
 	body: CommandBody
 }
@@ -47,7 +49,7 @@ export interface Choice extends Times {
 }
 
 export const CommandName = 'book'
-const MaxPresets = 12
+export const MaxPresets = 12
 const DayMinutes = 24 * 60
 
 const Weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -114,7 +116,7 @@ export const weekdayName = (weekday: number) =>
 		'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
 	][weekday]!
 
-const usualTimes = ({ body }: Preset): Times => ({
+export const usualTimes = ({ body }: Preset): Times => ({
 	start: toMinutes(optionOf(body, 'start_hour')),
 	duration: toMinutes(optionOf(body, 'duration')),
 })
@@ -165,7 +167,7 @@ export function weekLabel(preset: Preset) {
 	].join(', ')
 }
 
-function withTimes(body: CommandBody, { start, duration }: Times): CommandBody {
+export function withTimes(body: CommandBody, { start, duration }: Times): CommandBody {
 	const values: Record<string, string | undefined> = {
 		start_hour: start === undefined ? undefined : toClock(start),
 		duration: duration === undefined ? undefined : toDuration(duration),
@@ -238,7 +240,8 @@ export function createPreset(
 }
 
 /** Same hunt, whatever the time */
-const huntOf = ({ id }: Preset) => id.split('|').slice(0, 3).join('|')
+export const huntOf = ({ id }: Preset) =>
+	id.split('|').slice(0, 3).join('|').toLowerCase()
 
 /** Hunts with their own time on some days are regular ones, so those get reminders by default. */
 export const upgrade = (preset: Preset): Preset =>

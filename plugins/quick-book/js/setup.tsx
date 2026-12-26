@@ -4,13 +4,26 @@ import {
 } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
-import { useState } from 'react'
-import { optionOf, setTimes, timeLabel, timesOn, weekdayName } from './booking'
+import { useEffect, useRef, useState } from 'react'
+import {
+	huntOf,
+	MaxPresets,
+	simple,
+	timeLabel,
+	usualTimes,
+	weekdayName,
+	withTimes,
+} from './booking'
+import { findBookCommand, presetFromForm } from './commands'
 import { currentGuild, debug, debugText, toast } from './discord'
-import { getAreas, isClaims } from './scan'
+import { charactersOf } from './free'
+import { getAreas, isClaims, MaxChannels, scan } from './scan'
 import { ScrollSheet } from './scroll'
 import { ChoiceSteppers, Stepper } from './stepper'
-import type { Preset } from './booking'
+import type { Preset, Times } from './booking'
+import type { BookCommand } from './commands'
+import type { Favourite } from './finder'
+import type { Channel } from './scan'
 
 const SheetKey = 'dev.tibiavision.quick-book.setup'
 const AlertKey = 'dev.tibiavision.quick-book.welcome'
@@ -18,16 +31,19 @@ const AlertKey = 'dev.tibiavision.quick-book.welcome'
 const Gap = 400
 const MaxHours = 336
 const MondayFirst = [1, 2, 3, 4, 5, 6, 0]
+const DefaultTimes = { start: 18 * 60, duration: 120 }
 
 export interface SetupEnv {
 	getPresets(): Preset[]
-	savePreset(preset: Preset): void
+	savePresets(presets: Preset[]): void
 	getAhead(): number
 	setAhead(hours: number): void
 	getAreas(guildId: string): string[] | undefined
 	saveAreas(guildId: string, areas: string[]): void
+	getFavourites(guildId: string): Favourite[]
+	saveFavourites(guildId: string, favourites: Favourite[]): void
 	finish(): void
-	openFree(guildId: string): void
+	openMenu(guildId: string, page?: 'now'): void
 }
 
 let env: SetupEnv | undefined
@@ -40,12 +56,13 @@ export function configureSetup(value: SetupEnv) {
 	}
 }
 
-type Step = 'book' | 'times' | 'remind' | 'areas' | 'done'
+type Step = 'you' | 'areas' | 'spawns' | 'times' | 'remind' | 'done'
 const Titles: Record<Step, string> = {
-	book: 'Welcome to Quick Book',
+	you: 'Set up Quick Book',
+	areas: 'Where are the spawns?',
+	spawns: 'What do you hunt?',
 	times: 'When do you hunt?',
 	remind: 'Reminders',
-	areas: 'Where are the spawns?',
 	done: "You're all set",
 }
 
@@ -55,64 +72,191 @@ function Paragraph({ children }: { children: string }) {
 	return <Design.Text variant="text-md/normal">{children}</Design.Text>
 }
 
+const same = (a: Favourite, b: Favourite) =>
+	a.channelId === b.channelId && simple(a.name) === simple(b.name)
+
 function Setup({ env, presetId }: { env: SetupEnv; presetId?: string }) {
-	const [preset, setPreset] = useState(() =>
+	// Changes one saved hunt, or adds new ones
+	const [editing] = useState(() =>
 		env.getPresets().find(({ id }) => id === presetId),
 	)
-	const [step, setStep] = useState<Step>(preset ? 'times' : 'book')
-	const [weekday, setWeekday] = useState(() => new Date().getDay())
+	const guildId = editing?.guildId ?? currentGuild() ?? ''
+	const [areas] = useState(() => (guildId ? getAreas(guildId) : []))
+	const known = areas.some(isClaims)
+	const steps: Step[] = editing
+		? ['times', 'remind', 'done']
+		: known
+			? ['you', 'spawns', 'times', 'remind', 'done']
+			: ['you', 'areas', 'spawns', 'times', 'remind', 'done']
+	const [step, setStep] = useState<Step>(steps[0]!)
+
+	/** `undefined` while looking, `null` if there isn't one */
+	const [command, setCommand] = useState<BookCommand | null>()
+	const [character, setCharacter] = useState(
+		() => charactersOf(env.getPresets())[0] ?? '',
+	)
 	const [ahead, setAhead] = useState(env.getAhead)
-	const [remind, setRemind] = useState(!!preset?.remind)
+	const [pickedAreas, setPickedAreas] = useState<string[]>(
+		() => env.getAreas(guildId) ?? [],
+	)
 
-	const guildId = preset?.guildId ?? currentGuild() ?? ''
-	const [areas] = useState(() => getAreas(guildId))
-	// Nobody has to say where the spawns are if there's a category for them
-	const steps: Step[] = areas.some(isClaims)
-		? ['book', 'times', 'remind', 'done']
-		: ['book', 'times', 'remind', 'areas', 'done']
-	const last = steps[steps.length - 2]
-	const [picked, setPicked] = useState<string[]>(() => {
-		const saved = (env.getAreas(guildId) ?? []).filter(id =>
-			areas.some(area => area.id === id),
-		)
-		// The category that was just booked in is a good guess
-		return saved.length
-			? saved
-			: areas
-					.filter(({ channels }) =>
-						channels.some(({ id }) => id === preset?.channelId),
-					)
-					.map(({ id }) => id)
-	})
+	const [spawns, setSpawns] = useState<(Favourite & { channelName: string })[]>([])
+	const [progress, setProgress] = useState<string>()
+	const [search, setSearch] = useState('')
+	const [picked, setPicked] = useState<Favourite[]>([])
 
-	const save = (changed: Preset) => {
-		setPreset(changed)
-		env.savePreset(changed)
-	}
+	const [usual, setUsual] = useState<Times>(() =>
+		editing ? usualTimes(editing) : DefaultTimes,
+	)
+	const [byWeekday, setByWeekday] = useState<Record<string, Times>>(
+		editing?.byWeekday ?? {},
+	)
+	const [weekday, setWeekday] = useState<number>()
+	const [reminded, setReminded] = useState<Favourite[]>([])
+	const [remindEditing, setRemindEditing] = useState(!!editing?.remind)
+
+	// Closing the menu, or having picked enough, stops the search
+	const stopped = useRef(false)
+	useEffect(() => {
+		if (!editing)
+			if (guildId)
+				findBookCommand(guildId).then(found => {
+					if (!stopped.current) setCommand(found ?? null)
+				})
+			else setCommand(null)
+		return () => {
+			stopped.current = true
+		}
+	}, [])
+
 	const go = (by: number) => setStep(steps[steps.indexOf(step) + by]!)
 
+	const loadSpawns = async () => {
+		const channels = areas
+			.filter(({ id }) => known || pickedAreas.indexOf(id) !== -1)
+			.reduce<Channel[]>((list, area) => list.concat(area.channels), [])
+		const total = Math.min(channels.length, MaxChannels)
+		const show = (found: { spawns: typeof spawns }) =>
+			setSpawns(
+				found.spawns.map(({ channelId, channelName, name }) => ({
+					channelId,
+					channelName,
+					name,
+				})),
+			)
+		setProgress(`Loading spawns, 0 of ${total} channels…`)
+		const result = await scan(
+			channels,
+			(done, found) => {
+				if (stopped.current) return
+				setProgress(`Loading spawns, ${done} of ${total} channels…`)
+				show(found)
+			},
+			() => stopped.current,
+		)
+		if (stopped.current) return
+		show(result)
+		setProgress(undefined)
+	}
+
+	const finish = () => {
+		const all = env.getPresets()
+		if (editing)
+			env.savePresets(
+				all.map(preset =>
+					preset.id === editing.id
+						? {
+								...preset,
+								body: withTimes(preset.body, usual),
+								byWeekday,
+								remind: remindEditing,
+							}
+						: preset,
+				),
+			)
+		else {
+			const times = usual as Required<Times>
+			let presets = all
+			for (const spawn of picked) {
+				const made = presetFromForm(
+					command!,
+					guildId,
+					spawn,
+					character.trim(),
+					times,
+					Math.floor(ahead / 24),
+				)
+				const old = presets.find(preset => huntOf(preset) === huntOf(made))
+				const changed = {
+					...(old
+						? { ...old, body: withTimes(old.body, times) }
+						: made),
+					byWeekday,
+					remind: reminded.some(other => same(other, spawn)),
+				}
+				presets = old
+					? presets.map(preset => (preset === old ? changed : preset))
+					: [...presets, changed]
+			}
+			env.savePresets(presets.slice(-MaxPresets))
+			const starred = env.getFavourites(guildId)
+			env.saveFavourites(guildId, [
+				...starred,
+				...picked
+					.filter(spawn => !starred.some(other => same(other, spawn)))
+					.map(({ channelId, name }) => ({ channelId, name })),
+			])
+			if (!known) env.saveAreas(guildId, pickedAreas)
+		}
+		env.setAhead(ahead)
+		env.finish()
+	}
+
+	const next = () => {
+		if (step === 'remind') finish()
+		const following = steps[steps.indexOf(step) + 1]
+		if (following === 'spawns' && !spawns.length) loadSpawns()
+		go(1)
+	}
+
+	const canGoOn =
+		step === 'you'
+			? !!command && character.trim().length > 1
+			: step === 'areas'
+				? pickedAreas.length > 0
+				: step === 'spawns'
+					? picked.length > 0
+					: true
+
+	const aheadStepper = () => {
+		const shift = (by: number) => () =>
+			setAhead(Math.max(1, Math.min(MaxHours, ahead + by)))
+		return (
+			<Stepper
+				label={`Hours ahead you can book: ${ahead}`}
+				steps={[
+					['−24', shift(-24), ahead <= 1],
+					['−1', shift(-1), ahead <= 1],
+					['+1', shift(1), ahead >= MaxHours],
+					['+24', shift(24), ahead >= MaxHours],
+				]}
+			/>
+		)
+	}
+
 	const page = () => {
-		if (step === 'book' || !preset)
+		// Nothing to fill in, so it has to learn from a real one
+		if (step === 'you' && command === null)
 			return (
 				<>
 					<Paragraph>
-						{'Book your usual hunt in a couple of taps, see all your bookings, and find out which spawns are free.'}
+						{'I couldn\'t find a booking bot I can fill in for you in this server.\n\nIf you book in another server, open a channel there first, then tap the Quick Book button.'}
 					</Paragraph>
 					<Paragraph>
-						{'It learns from a real booking, so to start:\n\n1. Close this and open a spawn channel\n2. Send one normal /book for a hunt you want\n3. This comes back by itself for the rest'}
+						{'If this is the right server, send one normal /book here instead. It\'s saved, and the setup carries on from there.'}
 					</Paragraph>
-					<Design.Button text="Got it" onPress={close} />
-					{!!guildId && (
-						<Design.Button
-							text="Just show me free spawns"
-							variant="secondary"
-							onPress={() => {
-								close()
-								setTimeout(() => env.openFree(guildId), Gap)
-							}}
-						/>
-					)}
-					<Design.TableRowGroup title="Already sent a /book?">
+					<Design.Button text="Close" onPress={close} />
+					<Design.TableRowGroup title="Still not working?">
 						<Design.TableRow
 							label="Copy debug info"
 							subLabel={`${debug.hooked ? 'Watching for /book' : 'NOT watching for /book'} · last command seen: ${debug.lastName ?? 'none'}`}
@@ -125,101 +269,42 @@ function Setup({ env, presetId }: { env: SetupEnv; presetId?: string }) {
 				</>
 			)
 
-		if (step === 'times') {
-			const times = timesOn(preset, weekday)
-			const character = optionOf(preset.body, 'character')
+		if (step === 'you')
 			return (
 				<>
 					<Paragraph>
-						{`✅ Saved: ${preset.label}${character ? ` for ${character}` : ''}`}
+						{'Book your hunts in a couple of taps, see all your bookings, and find out which spawns are free. Nothing gets booked during setup.'}
 					</Paragraph>
-					{times.start === undefined ? (
-						<Paragraph>
-							{'You can change the time each time you book.'}
-						</Paragraph>
-					) : (
-						<>
-							<Paragraph>
-								{'If some days are at a different time, tap the day and change it. Otherwise just tap Next.'}
-							</Paragraph>
-							<Design.TableRowGroup>
-								{MondayFirst.map(day => (
-									<Design.TableRow
-										key={day}
-										label={`${day === weekday ? '✏️ ' : ''}${weekdayName(day)}`}
-										subLabel={timeLabel(preset, {
-											day: 0,
-											...timesOn(preset, day),
-										})}
-										onPress={() => setWeekday(day)}
-									/>
-								))}
-							</Design.TableRowGroup>
-							<Design.Text variant="text-md/semibold">
-								{`Change ${weekdayName(weekday)}`}
-							</Design.Text>
-							<ChoiceSteppers
-								choice={{ day: 0, ...times }}
-								preset={preset}
-								change={change =>
-									save(setTimes(preset, weekday, { ...times, ...change }))
-								}
-							/>
-						</>
-					)}
-				</>
-			)
-		}
-
-		if (step === 'remind') {
-			const shift = (by: number) => () => {
-				const hours = Math.max(1, Math.min(MaxHours, ahead + by))
-				setAhead(hours)
-				env.setAhead(hours)
-			}
-			return (
-				<>
-					<Paragraph>
-						{'How far ahead does the bot let you book? It may not be the same for everyone, so check if you\'re not sure.'}
-					</Paragraph>
-					<Stepper
-						label={`${ahead} hours ahead`}
-						steps={[
-							['−24', shift(-24), ahead <= 1],
-							['−1', shift(-1), ahead <= 1],
-							['+1', shift(1), ahead >= MaxHours],
-							['+24', shift(24), ahead >= MaxHours],
-						]}
+					<Design.TextInput
+						label="Your character's name, exactly as in Tibia"
+						placeholder="Character name"
+						value={character}
+						onChange={setCharacter}
 					/>
-					<Design.TableRowGroup>
-						<Design.TableSwitchRow
-							label="Remind me if it's not booked"
-							subLabel={`For ${preset.label}, every day. Pops up while Discord is open, if the slot is still free.`}
-							value={remind}
-							onValueChange={setRemind}
-						/>
-					</Design.TableRowGroup>
+					{aheadStepper()}
+					<Paragraph>
+						{command ? '✅ Booking bot found' : 'Looking for the booking bot…'}
+					</Paragraph>
 				</>
 			)
-		}
 
 		if (step === 'areas')
 			return (
 				<>
 					<Paragraph>
-						{'Tick the categories with spawn channels in them. Only those are checked when you look for free spawns.'}
+						{'Tick the categories with spawn channels in them.'}
 					</Paragraph>
 					<Design.TableRowGroup>
 						{areas.map(({ id, name, channels }) => (
 							<Design.TableRow
 								key={id}
-								label={`${picked.indexOf(id) !== -1 ? '✅' : '⬜'} ${name}`}
+								label={`${pickedAreas.indexOf(id) !== -1 ? '✅' : '⬜'} ${name}`}
 								subLabel={`${channels.length} channel${channels.length === 1 ? '' : 's'}`}
 								onPress={() =>
-									setPicked(
-										picked.indexOf(id) !== -1
-											? picked.filter(other => other !== id)
-											: [...picked, id],
+									setPickedAreas(
+										pickedAreas.indexOf(id) !== -1
+											? pickedAreas.filter(other => other !== id)
+											: [...pickedAreas, id],
 									)
 								}
 							/>
@@ -228,19 +313,193 @@ function Setup({ env, presetId }: { env: SetupEnv; presetId?: string }) {
 				</>
 			)
 
+		if (step === 'spawns') {
+			const wanted = simple(search)
+			const isPicked = (spawn: Favourite) =>
+				picked.some(other => same(other, spawn))
+			const shown = spawns.filter(
+				spawn =>
+					!wanted ||
+					simple(spawn.name).indexOf(wanted) !== -1 ||
+					simple(spawn.channelName).indexOf(wanted) !== -1,
+			)
+			return (
+				<>
+					<Paragraph>
+						{`Tap the spawns you hunt, up to ${MaxPresets}. They're saved as favourites too.`}
+					</Paragraph>
+					<Design.TextInput
+						label="Search"
+						placeholder="Spawn or channel name"
+						value={search}
+						onChange={setSearch}
+					/>
+					{!!progress && <Paragraph>{progress}</Paragraph>}
+					{picked.length > 0 && (
+						<Paragraph>
+							{`Picked: ${picked.map(({ name }) => name).join(', ')}`}
+						</Paragraph>
+					)}
+					{shown.length > 0 && (
+						<Design.TableRowGroup>
+							{shown.map((spawn, i) => (
+								<Design.TableRow
+									key={`${spawn.channelId}${i}`}
+									label={`${isPicked(spawn) ? '✅' : '⬜'} ${spawn.name}`}
+									subLabel={`#${spawn.channelName}`}
+									onPress={() => {
+										if (isPicked(spawn))
+											setPicked(picked.filter(other => !same(other, spawn)))
+										else if (picked.length < MaxPresets)
+											setPicked([...picked, spawn])
+										else toast(`That's ${MaxPresets}, the most it can save.`, true)
+									}}
+								/>
+							))}
+						</Design.TableRowGroup>
+					)}
+					{!progress && !shown.length && (
+						<Paragraph>{'No spawns found.'}</Paragraph>
+					)}
+				</>
+			)
+		}
+
+		if (step === 'times') {
+			const label = (times: Times) =>
+				editing
+					? timeLabel(editing, { day: 0, ...times })
+					: timeLabel({ body: { data: {} } } as Preset, { day: 0, ...times })
+			if (usual.start === undefined)
+				return (
+					<Paragraph>
+						{'You can change the time each time you book.'}
+					</Paragraph>
+				)
+			return (
+				<>
+					<Paragraph>
+						{editing
+							? `For ${editing.label}.`
+							: picked.length > 1
+								? `For ${picked.length} spawns. You can give each one its own time later, in the plugin's settings.`
+								: `For ${picked[0]?.name}.`}
+					</Paragraph>
+					<Design.Text variant="text-lg/semibold">Usual time</Design.Text>
+					<ChoiceSteppers
+						choice={{ day: 0, ...usual }}
+						change={change => setUsual({ ...usual, ...change })}
+					/>
+					<Design.Text variant="text-lg/semibold">
+						Different on some days?
+					</Design.Text>
+					<Paragraph>{'Tap a day to change it. Otherwise tap Next.'}</Paragraph>
+					{MondayFirst.map(day => {
+						const own = byWeekday[day]
+						const times = own ?? usual
+						return (
+							<Design.Stack key={day} spacing={12}>
+								<Design.TableRowGroup>
+									<Design.TableRow
+										label={`${own ? '⭐ ' : ''}${weekdayName(day)}`}
+										subLabel={`${label(times)}${own ? '' : ' · usual'}`}
+										onPress={() =>
+											setWeekday(weekday === day ? undefined : day)
+										}
+									/>
+								</Design.TableRowGroup>
+								{/* Right under the day, so it's clear what it changes */}
+								{weekday === day && (
+									<>
+										<ChoiceSteppers
+											choice={{ day: 0, ...times }}
+											change={change =>
+												setByWeekday({
+													...byWeekday,
+													[day]: {
+														start: times.start,
+														duration: times.duration,
+														...change,
+													},
+												})
+											}
+										/>
+										{!!own && (
+											<Design.Button
+												size="sm"
+												variant="secondary"
+												text="Back to the usual time"
+												onPress={() => {
+													const rest = { ...byWeekday }
+													delete rest[day]
+													setByWeekday(rest)
+												}}
+											/>
+										)}
+									</>
+								)}
+							</Design.Stack>
+						)
+					})}
+				</>
+			)
+		}
+
+		if (step === 'remind')
+			return (
+				<>
+					<Paragraph>
+						{'Want a reminder when a slot can be booked and you haven\'t yet? It pops up while Discord is open. Only turn it on for hunts you do every day.'}
+					</Paragraph>
+					{!!editing && aheadStepper()}
+					<Design.TableRowGroup>
+						{editing ? (
+							<Design.TableSwitchRow
+								label={editing.label}
+								value={remindEditing}
+								onValueChange={setRemindEditing}
+							/>
+						) : (
+							picked.map(spawn => (
+								<Design.TableSwitchRow
+									key={`${spawn.channelId}${spawn.name}`}
+									label={spawn.name}
+									value={reminded.some(other => same(other, spawn))}
+									onValueChange={(on: boolean) =>
+										setReminded(
+											on
+												? [...reminded, spawn]
+												: reminded.filter(other => !same(other, spawn)),
+										)
+									}
+								/>
+							))
+						)}
+					</Design.TableRowGroup>
+				</>
+			)
+
 		return (
 			<>
 				<Paragraph>
-					{'Tap the Quick Book button by the chat box in this server to:\n\n• book your hunt again, with the time already filled in\n• see everything you have booked\n• find free spawns, and tap one to book it'}
+					{'Tap the Quick Book button by the chat box in this server to:\n\n• book a hunt, with the time already filled in\n• see everything you have booked\n• find free spawns, and tap one to book it'}
 				</Paragraph>
 				<Paragraph>
-					{'Tap ☆ on the spawns you like, and only those are checked next time. Every new hunt you /book is saved too.'}
+					{'Any other hunt you /book is saved too. Check the bot\'s reply the first time you book.'}
 				</Paragraph>
 				<Design.Button
-					text="See what's free now"
+					text="Book a hunt"
 					onPress={() => {
 						close()
-						setTimeout(() => env.openFree(guildId), Gap)
+						setTimeout(() => env.openMenu(guildId), Gap)
+					}}
+				/>
+				<Design.Button
+					text="See what's free now"
+					variant="secondary"
+					onPress={() => {
+						close()
+						setTimeout(() => env.openMenu(guildId, 'now'), Gap)
 					}}
 				/>
 				<Design.Button text="Done" variant="secondary" onPress={close} />
@@ -248,42 +507,36 @@ function Setup({ env, presetId }: { env: SetupEnv; presetId?: string }) {
 		)
 	}
 
-	const next = () => {
-		// Kept even if it's off, so it doesn't turn on by itself later
-		if (step === 'remind') save({ ...preset!, remind })
-		if (step === 'areas') env.saveAreas(guildId, picked)
-		if (step === last) env.finish()
-		go(1)
-	}
-	const middle = !!preset && step !== 'book' && step !== 'done'
-
+	const failed = step === 'you' && command === null
 	return (
 		<ScrollSheet
 			header={
 				<Design.BottomSheetTitleHeader
-					title={Titles[preset ? step : 'book']}
+					title={Titles[step]}
 					subtitle={
-						step === 'done' ? undefined : `Step ${steps.indexOf(step) + 1} of ${steps.length - 1}`
+						step === 'done' || failed
+							? undefined
+							: `Step ${steps.indexOf(step) + 1} of ${steps.length - 1}`
 					}
 				/>
 			}
 		>
 			{page()}
-			{middle && (
+			{step !== 'done' && !failed && (
 				<Design.Button
-					text={step === last ? 'Finish' : 'Next'}
-					disabled={step === 'areas' && areas.length > 0 && !picked.length}
+					text={step === 'remind' ? 'Finish' : 'Next'}
+					disabled={!canGoOn}
 					onPress={next}
 				/>
 			)}
-			{middle && step !== 'times' && (
+			{step !== 'done' && step !== steps[0] && (
 				<Design.Button text="Back" variant="secondary" onPress={() => go(-1)} />
 			)}
 		</ScrollSheet>
 	)
 }
 
-/** Opens the walkthrough, on the first page if there's no saved hunt to set up. */
+/** Opens the walkthrough. With a saved hunt, only its times and reminder are asked. */
 export function runSetup(presetId?: string) {
 	if (!env) return
 	ActionSheetActionCreators.openLazy(

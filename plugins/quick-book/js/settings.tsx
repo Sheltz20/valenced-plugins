@@ -35,13 +35,13 @@ export default function SettingsComponent({
 						label={
 							presets.length ? `${presets.length} saved` : 'Nothing saved yet'
 						}
-						subLabel="Use /book once as normal and it's saved here. A button then appears by the chat box in that server."
+						subLabel="Any hunt you /book is saved here too. The button by the chat box shows in servers with saved hunts."
 					/>
 					<Design.TableRow
-						label={presets.length ? 'Run setup again' : 'Set up'}
-						subLabel="Your times and reminders"
+						label={presets.length ? 'Add hunts' : 'Set up'}
+						subLabel="Pick spawns and times. Open a channel in your booking server first."
 						arrow
-						onPress={() => runSetup(presets[0]?.id)}
+						onPress={() => runSetup()}
 					/>
 				</Design.TableRowGroup>
 				{presets.map(preset => (
@@ -71,6 +71,12 @@ export default function SettingsComponent({
 								}
 							/>
 						</Design.TableRowGroup>
+						<Design.Button
+							text="Change times"
+							size="sm"
+							variant="secondary"
+							onPress={() => runSetup(preset.id)}
+						/>
 						<Design.Button
 							text="Remove"
 							size="sm"
