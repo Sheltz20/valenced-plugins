@@ -1,32 +1,8 @@
 {
   "format": 1,
-  "name": "Ben's plugins",
-  "description": "Spawn bookings, quick replies and ticket tools for Discord.",
+  "name": "Tibia Spawn Booking",
+  "description": "Book, find and keep track of Tibia spawns in Discord.",
   "plugins": {
-    "desom-fu.translate": {
-      "name": "Translate+",
-      "description": "Translate messages in place with a long-press, or translate what you are typing before you send it. Free services out of the box, or your own OpenAI-compatible endpoint.",
-      "author": "Desom-fu",
-      "icon": "GlobeEarthIcon",
-      "channels": {
-        "latest": "0.8.1.2"
-      },
-      "versions": {
-        "0.8.1.2": {
-          "url": "https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/pool/desom-fu.translate@0.8.1.2.zip",
-          "sha256": "010604d2ea554c418a0820e7fb87e39e6cb288b9421abe6c3fa57314f56c6f40",
-          "size": 41050,
-          "dependencies": {
-            "valenced.api": {
-              "version": ">=1 <2"
-            },
-            "discord": {
-              "version": "*"
-            }
-          }
-        }
-      }
-    },
     "dev.tibiavision.gnomprona-bookings": {
       "name": "Spawn Bookings",
       "description": "Turns spawn booking messages into a clean timetable with free slots. Only changes what you see.",
@@ -88,29 +64,6 @@
           "url": "https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/pool/dev.tibiavision.quick-book@0.6.0.zip",
           "sha256": "2f6aedade1aaba140310d74bb89edab566768d5f3794edf0d9ba1aa40310ae68",
           "size": 26729,
-          "dependencies": {
-            "valenced.api": {
-              "version": ">=1 <2"
-            },
-            "discord": {
-              "version": "*"
-            }
-          }
-        }
-      }
-    },
-    "dev.tibiavision.quick-replies": {
-      "name": "Quick Replies",
-      "description": "A button by the chat box with ready-made replies. Fills in the ticket creator and the license key you copied.",
-      "author": "Ben",
-      "channels": {
-        "latest": "0.1.6"
-      },
-      "versions": {
-        "0.1.6": {
-          "url": "https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/pool/dev.tibiavision.quick-replies@0.1.6.zip",
-          "sha256": "5703cda8091d23ebb690c19a4e7014fd9142a830cb3098925c06e083cb068b30",
-          "size": 9433,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"

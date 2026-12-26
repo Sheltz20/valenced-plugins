@@ -1,19 +1,26 @@
-# Valenced plugins
+# Tibia Spawn Booking
 
-Plugins for [Valenced](https://valenced.app), a modded Discord app for phones.
-
-Add this link in **Settings > Valenced > Plugins**, in the repository settings:
-
-```
-https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/index.json
-```
+Two plugins for [Valenced](https://valenced.app), a modded Discord app for phones. They work with servers where a bot takes spawn bookings through `/book`.
 
 | Plugin | What it does |
 | --- | --- |
-| Spawn Bookings | Shows Tibia spawn booking messages as a clean timetable with free slots |
 | Quick Book | Books a hunt again in a few taps, shows your bookings, finds free spawns and reminds you to book |
-| Quick Replies | Ready-made replies for support tickets, with the customer tagged |
-| Translate+ (fixed) | [Desom-fu's Translate+](https://github.com/Desom-fu/valenced-plugins) with a redraw fix and one chat bar button |
+| Spawn Bookings | Shows booking messages as a clean timetable with the free slots |
+
+## Install
+
+1. In Discord, go to **Settings > Valenced > Plugins** and tap the cog at the top
+2. Paste this under **Repository URL** and tap **Add repository**:
+
+   ```
+   https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/index.json
+   ```
+
+3. Go back, tap **+**, and install the plugins you want
+4. Restart Discord
+5. For Quick Book, send one normal `/book`. It's saved, and a button appears by the chat box
+
+Modded Discord apps are against Discord's terms, so using one is at your own risk.
 
 ## Changing a plugin
 
@@ -23,4 +30,4 @@ https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/index.json
 
 ## Licence
 
-GPL-3.0. Translate+ is by Desom-fu and bleelblep; its source, notices and the changes made here are in `translate-plus/`.
+GPL-3.0

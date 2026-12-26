@@ -3,7 +3,7 @@
 Raise "version" in a plugin's manifest.json first: a version already in pool/ is never replaced.
 Needs Python 3, Node and `npm install typescript@6`.
 """
-import hashlib, json, os, subprocess, sys, zipfile
+import hashlib, json, os, subprocess, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = 'https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/pool/'
@@ -18,8 +18,6 @@ folders = []
 for name in sorted(os.listdir('plugins')):
     subprocess.run(['node', 'tools/build.cjs', name], check=True)
     folders.append('dist/' + name)
-subprocess.run([sys.executable, 'tools/patch-translate-plus.py'], check=True)
-folders.append('translate-plus/build')
 
 for folder in folders:
     manifest = json.load(open(folder + '/manifest.json', encoding='utf8'))
@@ -52,8 +50,8 @@ for file in sorted(os.listdir('pool')):
 
 index = {
     'format': 1,
-    'name': "Ben's plugins",
-    'description': 'Spawn bookings, quick replies and ticket tools for Discord.',
+    'name': 'Tibia Spawn Booking',
+    'description': 'Book, find and keep track of Tibia spawns in Discord.',
     'plugins': plugins,
 }
 json.dump(index, open('index.json', 'w', encoding='utf8'), indent=2, ensure_ascii=False)
