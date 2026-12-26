@@ -15,11 +15,14 @@ import { tools, toolsChanged } from './tools'
 import type { JsonStorage } from '@valenced/json-storage'
 import type { FC, MemoExoticComponent, ReactElement, ReactNode } from 'react'
 import type { Preset } from './booking'
+import type { Favourite } from './finder'
 
 export interface Settings {
 	presets: Preset[]
 	/** Categories to look for free spawns in, by server */
 	areas?: Record<string, string[]>
+	/** Starred spawns, by server */
+	favourites?: Record<string, Favourite[]>
 	/** How many hours ahead the bot lets you book */
 	ahead?: number
 }
@@ -108,8 +111,12 @@ function openMenu(
 		save: savePreset,
 		finder: {
 			guildId,
-			areas: (storage.cache as Settings | undefined)?.areas?.[guildId],
+			savedAreas: () => (storage.cache as Settings | undefined)?.areas?.[guildId],
 			saveAreas: areas => storage.set({ areas: { [guildId]: areas } }),
+			savedFavourites: () =>
+				(storage.cache as Settings | undefined)?.favourites?.[guildId] ?? [],
+			saveFavourites: favourites =>
+				storage.set({ favourites: { [guildId]: favourites } }),
 		},
 	})
 }

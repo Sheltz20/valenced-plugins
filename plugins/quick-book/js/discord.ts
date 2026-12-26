@@ -49,7 +49,7 @@ export const stores = () =>
 export const debug: Record<string, unknown> = { hooked: false }
 
 export const debugText = () =>
-	JSON.stringify({ version: '0.4.2', ...debug }, null, 2)
+	JSON.stringify({ version: '0.5.0', ...debug }, null, 2)
 
 const MaxChoices = 500
 const choices = new Map<unknown, string>()

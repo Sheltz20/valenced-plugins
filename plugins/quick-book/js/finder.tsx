@@ -2,7 +2,8 @@ import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { ScrollSheet } from './scroll'
 import { useEffect, useRef, useState } from 'react'
-import { choiceFor } from './booking'
+import { Pressable } from 'react-native'
+import { choiceFor, simple } from './booking'
 import { BookSpawn } from './book-spawn'
 import { checkNow, checkSpawns, nowChoice, rangeOf } from './free'
 import { currentArea, forget, getAreas, MaxChannels, openChannel, scan } from './scan'
@@ -11,12 +12,21 @@ import type { Choice, Preset } from './booking'
 import type { Result, Spawn } from './free'
 import type { Scan } from './scan'
 
+/** A starred spawn */
+export interface Favourite {
+	channelId: string
+	name: string
+}
+
 export interface FinderProps {
 	guildId: string
 	/** The hunt whose times are used to start with */
 	preset?: Preset
-	areas?: string[]
+	/** Read when the search opens, as they can change while the menu is open */
+	savedAreas(): string[] | undefined
 	saveAreas(areas: string[]): void
+	savedFavourites(): Favourite[]
+	saveFavourites(favourites: Favourite[]): void
 	sheetKey: string
 	/** Starts with what's free at this moment */
 	live: boolean
@@ -38,17 +48,22 @@ function now(): Choice {
 export function Finder({
 	guildId,
 	preset,
-	areas: savedAreas,
+	savedAreas,
 	saveAreas,
+	savedFavourites,
+	saveFavourites,
 	sheetKey,
 	live: startLive,
 	back,
 }: FinderProps) {
 	const [all] = useState(() => getAreas(guildId))
 	const [picked, setPicked] = useState<string[]>(() => {
-		const known = (savedAreas ?? []).filter(id => all.some(a => a.id === id))
+		const known = (savedAreas() ?? []).filter(id => all.some(a => a.id === id))
 		return known.length ? known : [currentArea()]
 	})
+	const [favourites, setFavourites] = useState(savedFavourites)
+	// Not switched on by the first star, or there'd be no list to pick more from
+	const [starredOnly, setStarredOnly] = useState(favourites.length > 0)
 	const [choice, setChoice] = useState<Choice>(() => {
 		const start = preset && choiceFor(preset, preset.leadDays)
 		return start?.start === undefined ? now() : { ...start, duration: start.duration ?? 120 }
@@ -69,15 +84,26 @@ export function Finder({
 		[],
 	)
 
-	const channels = all
-		.filter(area => picked.indexOf(area.id) !== -1)
-		.reduce<(typeof all)[number]['channels']>(
-			(list, area) => list.concat(area.channels),
-			[],
+	type Channels = (typeof all)[number]['channels']
+	const channelsOf = (areas: typeof all) =>
+		areas.reduce<Channels>((list, area) => list.concat(area.channels), [])
+
+	const isStarred = ({ channelId, name }: Favourite) =>
+		favourites.some(
+			f => f.channelId === channelId && simple(f.name) === simple(name),
 		)
+	const starred = starredOnly && favourites.length > 0
+
+	const channelsFor = (starred: boolean) =>
+		starred
+			? channelsOf(all).filter(({ id }) =>
+					favourites.some(({ channelId }) => channelId === id),
+				)
+			: channelsOf(all.filter(area => picked.indexOf(area.id) !== -1))
+	const channels = channelsFor(starred)
 	const total = Math.min(channels.length, MaxChannels)
 
-	const start = async () => {
+	const start = async (channels: Channels) => {
 		if (busy) return
 		setBusy(true)
 		setDone(0)
@@ -98,7 +124,7 @@ export function Finder({
 
 	// "Currently free" needs no more taps
 	useEffect(() => {
-		if (startLive && total) start()
+		if (startLive && total) start(channels)
 	}, [])
 
 	const toggle = (id: string) => {
@@ -107,20 +133,49 @@ export function Finder({
 		saveAreas(next)
 	}
 
+	const toggleStar = ({ channelId, name }: Favourite) => {
+		const spawn = { channelId, name }
+		const next = isStarred(spawn)
+			? favourites.filter(
+					f => !(f.channelId === channelId && simple(f.name) === simple(name)),
+				)
+			: [...favourites, spawn]
+		setFavourites(next)
+		saveFavourites(next)
+	}
+
 	const range = rangeOf(choice)
 	const passed = !live && range.to <= Date.now() / 1000
-	const results =
-		!found || passed
-			? []
-			: live
-				? checkNow(found.spawns)
-				: checkSpawns(found.spawns, range)
+	const spawns = (found?.spawns ?? []).filter(
+		spawn => !starred || isStarred(spawn),
+	)
+	const checked = passed
+		? []
+		: live
+			? checkNow(spawns)
+			: checkSpawns(spawns, range)
+	// Starred ones first, each in the order they were in
+	const results = checked
+		.filter(({ spawn }) => isStarred(spawn))
+		.concat(checked.filter(({ spawn }) => !isStarred(spawn)))
 	const row = ({ spawn, detail, free }: Result, i: number) => (
 		<Design.TableRow
 			key={`${spawn.channelId}${i}`}
 			label={spawn.name}
 			subLabel={`#${spawn.channelName} · ${detail}`}
-			arrow={free && !!preset}
+			trailing={
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel={`${isStarred(spawn) ? 'Unstar' : 'Star'} ${spawn.name}`}
+					hitSlop={12}
+					style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+					onPress={() => toggleStar(spawn)}
+				>
+					<Design.Text variant="text-lg/semibold">
+						{isStarred(spawn) ? '⭐' : '☆'}
+					</Design.Text>
+				</Pressable>
+			}
 			onPress={() => {
 				// A saved booking is needed for the character and the command itself
 				if (free && preset) {
@@ -151,7 +206,7 @@ export function Finder({
 		<ScrollSheet
 			header={
 				<Design.BottomSheetTitleHeader
-					title={live ? 'Currently free' : "What's free?"}
+					title={`${starred ? '⭐ ' : ''}${live ? 'Currently free' : "What's free?"}`}
 					subtitle={
 						busy
 							? `Checking ${done} of ${total}…`
@@ -182,9 +237,21 @@ export function Finder({
 					disabled={busy || !total}
 					onPress={() => {
 						if (found) forget()
-						start()
+						start(channels)
 					}}
 				/>
+				{favourites.length > 0 && (
+					<Design.Button
+						text={starred ? 'Search all spawns' : `Only my favourites (${favourites.length})`}
+						variant="secondary"
+						disabled={busy}
+						onPress={() => {
+							setStarredOnly(!starred)
+							const next = channelsFor(!starred)
+							if (next.length) start(next)
+						}}
+					/>
+				)}
 				<Design.Button
 					text={live ? 'Pick a day and time instead' : 'Currently free'}
 					variant="secondary"
@@ -192,18 +259,23 @@ export function Finder({
 					onPress={() => {
 						setLive(!live)
 						// Channels read in the last few minutes aren't read again
-						if (!live && total) start()
+						if (!live && total) start(channels)
 					}}
 				/>
 				{passed && (
 					<Design.Text variant="text-sm/normal">That time has passed.</Design.Text>
+				)}
+				{found && !busy && !favourites.length && (
+					<Design.Text variant="text-sm/normal">
+						Tap ☆ on the spawns you hunt, and only those are checked next time.
+					</Design.Text>
 				)}
 				{free.length > 0 && (
 					<Design.TableRowGroup title={`🟢 Free (${free.length})${preset ? ' · tap to book' : ''}`}>
 						{free.map(row)}
 					</Design.TableRowGroup>
 				)}
-				{taken.length > 0 && (
+				{taken.length > 0 && !starred && (
 					<Design.TableRowGroup>
 						<Design.TableRow
 							label={`🔴 ${showTaken ? 'Hide' : 'Show'} taken (${taken.length})`}
@@ -211,12 +283,14 @@ export function Finder({
 						/>
 					</Design.TableRowGroup>
 				)}
-				{showTaken && taken.length > 0 && (
-					<Design.TableRowGroup>{taken.map(row)}</Design.TableRowGroup>
+				{(showTaken || starred) && taken.length > 0 && (
+					<Design.TableRowGroup title={starred ? `🔴 Taken (${taken.length})` : undefined}>{taken.map(row)}</Design.TableRowGroup>
 				)}
-				{found && !busy && !found.spawns.length && (
+				{found && !busy && !spawns.length && (
 					<Design.Text variant="text-sm/normal">
-						No booking messages found in those channels.
+						{starred
+							? "Your favourites weren't found. Search all spawns and star them again."
+							: 'No booking messages found in those channels.'}
 					</Design.Text>
 				)}
 				{!!found?.failed && !busy && (
@@ -224,7 +298,7 @@ export function Finder({
 						{`${count(found.failed)} couldn't be read.`}
 					</Design.Text>
 				)}
-				{!busy && (
+				{!busy && !starred && (
 					<Design.TableRowGroup
 						title="Where to look"
 						description={
