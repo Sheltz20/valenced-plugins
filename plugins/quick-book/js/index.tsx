@@ -7,7 +7,7 @@ import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
 import { findInReactFiber } from '@valenced/utils/react'
 import { useEffect, useState } from 'react'
 import { upgrade } from './booking'
-import { currentGuild, stores, watchChoices, watchCommands, watchEvents } from './discord'
+import { currentGuild, stores, watchBooked, watchChoices, watchCommands, watchEvents } from './discord'
 import { startReminders } from './reminder'
 import SettingsComponent from './settings'
 import { openSheet } from './sheet'
@@ -23,6 +23,8 @@ export interface Settings {
 	areas?: Record<string, string[]>
 	/** Starred spawns, by server */
 	favourites?: Record<string, Favourite[]>
+	/** Channels you've booked in, by server */
+	bookedIn?: Record<string, string[]>
 	/** How many hours ahead the bot lets you book */
 	ahead?: number
 }
@@ -72,6 +74,11 @@ export default plugin<{ jsonStorage: Settings }>({
 					),
 				savePreset,
 			),
+			watchBooked((guildId, channelId) => {
+				const known = bookedIn(guildId)
+				if (known.indexOf(channelId) === -1)
+					storage.set({ bookedIn: { [guildId]: [...known, channelId] } })
+			}),
 			watchChoices(),
 			watchEvents(),
 			watchCommands(
@@ -91,6 +98,9 @@ export default plugin<{ jsonStorage: Settings }>({
 	},
 	SettingsComponent,
 })
+
+const bookedIn = (guildId: string) =>
+	(storage.cache as Settings | undefined)?.bookedIn?.[guildId] ?? []
 
 function savePreset(changed: Preset) {
 	storage.set({
@@ -113,6 +123,7 @@ function openMenu(
 			guildId,
 			savedAreas: () => (storage.cache as Settings | undefined)?.areas?.[guildId],
 			saveAreas: areas => storage.set({ areas: { [guildId]: areas } }),
+			bookedIn: () => bookedIn(guildId),
 			savedFavourites: () =>
 				(storage.cache as Settings | undefined)?.favourites?.[guildId] ?? [],
 			saveFavourites: favourites =>
@@ -181,7 +192,10 @@ function QuickBookButton() {
 			accessibilityLabel="Quick Book"
 			IconComponent={Icon as FC<any>}
 			onPress={() => 
-				openMenu(guildId, presets)
+				openMenu(
+					guildId,
+					getPresets().filter(preset => preset.guildId === guildId),
+				)
 			}
 		/>
 	)

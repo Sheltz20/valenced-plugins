@@ -5,7 +5,7 @@ import { debug } from './discord'
 import { readSpawns } from './free'
 import type { RawMessage, Spawn } from './free'
 
-interface Channel {
+export interface Channel {
 	id: string
 	name: string
 	type: number
@@ -74,8 +74,10 @@ export function currentArea() {
 	return (id && channelStores().ChannelStore.getChannel(id)?.parent_id) || 'none'
 }
 
-export function forget() {
-	seen.clear()
+/** Reads channels again next time. All of them if none are given. */
+export function forget(ids?: string[]) {
+	if (ids) for (const id of ids) seen.delete(id)
+	else seen.clear()
 }
 
 async function readChannel(id: string, name: string) {

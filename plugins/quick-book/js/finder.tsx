@@ -26,6 +26,8 @@ export interface FinderProps {
 	savedAreas(): string[] | undefined
 	saveAreas(areas: string[]): void
 	savedFavourites(): Favourite[]
+	/** Channels you've booked in */
+	bookedIn(): string[]
 	saveFavourites(favourites: Favourite[]): void
 	sheetKey: string
 	/** Starts with what's free at this moment */

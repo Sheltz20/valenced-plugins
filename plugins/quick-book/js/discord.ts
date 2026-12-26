@@ -49,7 +49,22 @@ export const stores = () =>
 export const debug: Record<string, unknown> = { hooked: false }
 
 export const debugText = () =>
-	JSON.stringify({ version: '0.5.0', ...debug }, null, 2)
+	JSON.stringify({ version: '0.6.0', ...debug }, null, 2)
+
+/** Told where a booking was made, to know where to look for yours */
+let onBooked: ((guildId: string, channelId: string) => void) | undefined
+
+export function watchBooked(callback: typeof onBooked) {
+	onBooked = callback
+	return () => {
+		onBooked = undefined
+	}
+}
+
+function remember(channelId: string) {
+	const guildId = stores().ChannelStore.getChannel(channelId)?.guild_id
+	if (guildId) onBooked?.(guildId, channelId)
+}
 
 const MaxChoices = 500
 const choices = new Map<unknown, string>()
@@ -141,6 +156,7 @@ export function watchCommands(
 		if (!body || body.data.name !== CommandName) return
 
 		debug.lastCommand = describe(body)
+		remember(body.channel_id)
 		const channel = stores().ChannelStore.getChannel(body.channel_id)
 		const preset = createPreset(body, choices, channel?.name ?? 'Booking')
 		debug.lastSaved = preset?.label ?? 'not understood'
@@ -250,6 +266,7 @@ export async function book(preset: Preset, choice: Choice) {
 		const response = await request
 		debug.lastResult = response?.status
 		if (response?.ok === false) throw response
+		remember(preset.channelId)
 		toast(`Sent. Check the bot's reply${channel ? ` in #${channel}` : ''}.`)
 		return true
 	} catch (e) {

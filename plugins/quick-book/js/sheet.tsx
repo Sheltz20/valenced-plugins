@@ -18,6 +18,7 @@ import {
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
 import { book, debug, debugText, toast } from './discord'
 import { Finder } from './finder'
+import { MyBookings } from './mine'
 import { ChoiceSteppers } from './stepper'
 import type { Choice, Preset } from './booking'
 import type { FinderProps } from './finder'
@@ -49,9 +50,19 @@ function QuickBookSheet({ presets: initial, save, start, finder }: SheetProps) {
 			: { day: 0 },
 	)
 	const [busy, setBusy] = useState(false)
-	const [finding, setFinding] = useState<'now' | 'time'>()
+	const [finding, setFinding] = useState<'now' | 'time' | 'mine'>()
 	const change = (change: Partial<Choice>) =>
 		setChoice(choice => ({ ...choice, ...change }))
+
+	if (finding === 'mine')
+		return (
+			<MyBookings
+				{...finder}
+				presets={presets}
+				sheetKey={SheetKey}
+				back={() => setFinding(undefined)}
+			/>
+		)
 
 	if (finding)
 		return (
@@ -66,6 +77,12 @@ function QuickBookSheet({ presets: initial, save, start, finder }: SheetProps) {
 
 	const find = (
 		<Design.TableRowGroup>
+			<Design.TableRow
+				label="📅 My bookings"
+				subLabel="Everything you have coming up"
+				arrow
+				onPress={() => setFinding('mine')}
+			/>
 			<Design.TableRow
 				label="🟢 Currently free"
 				subLabel="Check which spawns are free right now"

@@ -52,10 +52,10 @@
     },
     "dev.tibiavision.quick-book": {
       "name": "Quick Book",
-      "description": "Remembers your /book commands, so you can book the same spawn again by picking a day and tapping Book. Also finds which spawns are free.",
+      "description": "Remembers your /book commands, so you can book the same spawn again by picking a day and tapping Book. Also shows your bookings and which spawns are free.",
       "author": "Ben",
       "channels": {
-        "latest": "0.5.0"
+        "latest": "0.6.0"
       },
       "versions": {
         "0.4.2": {
@@ -75,6 +75,19 @@
           "url": "https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/pool/dev.tibiavision.quick-book@0.5.0.zip",
           "sha256": "b1724d5f27d383cdf344aae5a79cdb5756d89b745c727e431d76ee0048f165f3",
           "size": 24680,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "0.6.0": {
+          "url": "https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/pool/dev.tibiavision.quick-book@0.6.0.zip",
+          "sha256": "2f6aedade1aaba140310d74bb89edab566768d5f3794edf0d9ba1aa40310ae68",
+          "size": 26729,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"

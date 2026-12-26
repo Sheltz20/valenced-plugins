@@ -1,4 +1,4 @@
-import { choiceFor, dateKey, dateOf, optionOf, simple, toClock } from './booking'
+import { choiceFor, dateKey, dateOf, dayLabel, optionOf, simple, toClock } from './booking'
 import { parseSchedule } from './parser'
 import type { Choice, Preset } from './booking'
 import type { Booking, Embed } from './parser'
@@ -13,6 +13,16 @@ export interface Spawn {
 
 export interface RawMessage {
 	embeds?: Embed[]
+}
+
+/** Who counts as you */
+export interface Me {
+	id?: string
+	characters: string[]
+}
+
+export interface MyBooking extends Booking {
+	spawn: Spawn
 }
 
 export interface Result {
@@ -65,12 +75,12 @@ export function rangeOf(
 	return { from, to: from + duration * 60 }
 }
 
-const clock = (unix: number) => {
+export const clock = (unix: number) => {
 	const d = new Date(unix * 1000)
 	return toClock(d.getHours() * 60 + d.getMinutes())
 }
 
-const length = (seconds: number) => {
+export const length = (seconds: number) => {
 	const minutes = Math.floor(seconds / 60)
 	const h = Math.floor(minutes / 60)
 	return `${h ? `${h}h` : ''}${minutes % 60 || !h ? `${minutes % 60}m` : ''}`
@@ -108,7 +118,7 @@ export function checkNow(spawns: Spawn[], now = Date.now() / 1000): Result[] {
 }
 
 /** `[Name](link)` to `Name` */
-const plain = (player: string) => player.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim()
+export const plain = (player: string) => player.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim()
 
 export function checkSpawns(
 	spawns: Spawn[],
@@ -159,6 +169,44 @@ export function nowChoice({ bookings }: Spawn, now = new Date()): Choice {
 	return { ...choice, duration: Math.max(Quarter, Math.min(120, room)) }
 }
 
+export const isMine = ({ userId, player }: Booking, { id, characters }: Me) =>
+	(!!id && userId === id) ||
+	characters.some(character => simple(plain(player)) === simple(character))
+
+export const charactersOf = (presets: Preset[]) =>
+	presets
+		.map(({ body }) => String(optionOf(body, 'character') ?? '').trim())
+		.filter((name, i, all) => name && all.indexOf(name) === i)
+
+/** Your bookings that haven't ended, soonest first */
+export function myBookings(
+	spawns: Spawn[],
+	me: Me,
+	now = Date.now() / 1000,
+): MyBooking[] {
+	return spawns
+		.reduce<MyBooking[]>(
+			(all, spawn) =>
+				all.concat(
+					spawn.bookings
+						.filter(booking => booking.end > now && isMine(booking, me))
+						.map(booking => ({ ...booking, spawn })),
+				),
+			[],
+		)
+		.sort((a, b) => a.start - b.start)
+}
+
+/** `Today · Sat 26 Dec` */
+export function dayOf(unix: number, now = new Date()) {
+	const d = new Date(unix * 1000)
+	const noon = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12)
+	return dayLabel(
+		Math.round((noon.getTime() - dateOf(0, now).getTime()) / 86400000),
+		now,
+	)
+}
+
 /** Upcoming days that can be booked by now, given how far ahead that's allowed */
 export function openDays(preset: Preset, aheadHours: number, now = new Date()) {
 	const time = now.getTime() / 1000
@@ -188,13 +236,10 @@ export function missingDays(
 	const spawn = named(preset.label) ?? named(optionOf(preset.body, 'subspot'))
 	if (!spawn) return
 
-	const character = simple(String(optionOf(preset.body, 'character') ?? ''))
 	const mine = spawns
 		.reduce<Booking[]>((all, { bookings }) => all.concat(bookings), [])
-		.filter(
-			({ userId, player }) =>
-				(!!myId && userId === myId) ||
-				(!!character && simple(plain(player)) === character),
+		.filter(booking =>
+			isMine(booking, { id: myId, characters: charactersOf([preset]) }),
 		)
 
 	return openDays(preset, aheadHours, now).filter(choice => {
