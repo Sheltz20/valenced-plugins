@@ -1,0 +1,100 @@
+{
+  "format": 1,
+  "name": "Ben's plugins",
+  "description": "Spawn bookings, quick replies and ticket tools for Discord.",
+  "plugins": {
+    "desom-fu.translate": {
+      "name": "Translate+",
+      "description": "Translate messages in place with a long-press, or translate what you are typing before you send it. Free services out of the box, or your own OpenAI-compatible endpoint.",
+      "author": "Desom-fu",
+      "icon": "GlobeEarthIcon",
+      "channels": {
+        "latest": "0.8.1.2"
+      },
+      "versions": {
+        "0.8.1.2": {
+          "url": "https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/pool/desom-fu.translate@0.8.1.2.zip",
+          "sha256": "010604d2ea554c418a0820e7fb87e39e6cb288b9421abe6c3fa57314f56c6f40",
+          "size": 41050,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "dev.tibiavision.gnomprona-bookings": {
+      "name": "Spawn Bookings",
+      "description": "Turns spawn booking messages into a clean timetable with free slots. Only changes what you see.",
+      "author": "Ben",
+      "channels": {
+        "latest": "0.2.1"
+      },
+      "versions": {
+        "0.2.1": {
+          "url": "https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/pool/dev.tibiavision.gnomprona-bookings@0.2.1.zip",
+          "sha256": "af0cf418d97d230039eced8bfa078c5f508771c4fcbe9cdddd73ffb78b4a2d17",
+          "size": 6153,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "dev.tibiavision.quick-book": {
+      "name": "Quick Book",
+      "description": "Remembers your /book commands, so you can book the same spawn again by picking a day and tapping Book. Also finds which spawns are free.",
+      "author": "Ben",
+      "channels": {
+        "latest": "0.4.2"
+      },
+      "versions": {
+        "0.4.2": {
+          "url": "https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/pool/dev.tibiavision.quick-book@0.4.2.zip",
+          "sha256": "23681fa2a94b46722d819775ce1b6afc86c2271f6df2dd529343b6abb7402b35",
+          "size": 23003,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "dev.tibiavision.quick-replies": {
+      "name": "Quick Replies",
+      "description": "A button by the chat box with ready-made replies. Fills in the ticket creator and the license key you copied.",
+      "author": "Ben",
+      "channels": {
+        "latest": "0.1.6"
+      },
+      "versions": {
+        "0.1.6": {
+          "url": "https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/pool/dev.tibiavision.quick-replies@0.1.6.zip",
+          "sha256": "5703cda8091d23ebb690c19a4e7014fd9142a830cb3098925c06e083cb068b30",
+          "size": 9433,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    }
+  }
+}

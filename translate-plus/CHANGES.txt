@@ -1,0 +1,9 @@
+Modified build of Translate+ 0.8.1 by Desom-fu (GPL-3.0), 2026-12-26.
+Source: https://github.com/Desom-fu/valenced-plugins
+
+Changes, made in lib/repaint.ts and patches/rowManager.ts terms:
+- repaintMessage remembers the message ID and dispatches only { id, channel_id }
+- the RowManager.generate hook sets changeType = 2 on that row, so the app redraws it
+- translated text is sent as { type: "text", content } nodes instead of bare strings
+- the chat bar has one translate button; holding it opens the language list
+- the chat bar button is not shown in servers where the Quick Book plugin has bookings

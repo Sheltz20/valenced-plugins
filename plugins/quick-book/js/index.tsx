@@ -1,0 +1,181 @@
+import {
+	getModuleWithImportedPath,
+	lookupModuleWithImportedPath,
+} from '@valenced/discord/utils/modules/finders'
+import { after } from '@valenced/patcher'
+import { lookupGeneratedIconComponent } from '@valenced/utils/discord'
+import { findInReactFiber } from '@valenced/utils/react'
+import { useEffect, useState } from 'react'
+import { upgrade } from './booking'
+import { currentGuild, stores, watchChoices, watchCommands, watchEvents } from './discord'
+import { startReminders } from './reminder'
+import SettingsComponent from './settings'
+import { openSheet } from './sheet'
+import { tools, toolsChanged } from './tools'
+import type { JsonStorage } from '@valenced/json-storage'
+import type { FC, MemoExoticComponent, ReactElement, ReactNode } from 'react'
+import type { Preset } from './booking'
+
+export interface Settings {
+	presets: Preset[]
+	/** Categories to look for free spawns in, by server */
+	areas?: Record<string, string[]>
+	/** How many hours ahead the bot lets you book */
+	ahead?: number
+}
+
+export const DefaultAhead = 51
+
+const Folder = 'modules/chat_input/native/action_buttons'
+const ButtonPath = `${Folder}/ChatInputActionButton.tsx`
+
+interface ButtonModule {
+	default: FC<{
+		accessibilityLabel: string
+		IconComponent: FC<any>
+		onPress(): void
+	}>
+}
+
+let storage: JsonStorage<Settings>
+let button: ReactElement | undefined
+
+const getPresets = () =>
+	((storage.cache as Settings | undefined)?.presets ?? []).map(upgrade)
+
+export default plugin<{ jsonStorage: Settings }>({
+	jsonStorage: { load: true, default: { presets: [] } },
+	start({ cleanup, jsonStorage, plugin }) {
+		storage = jsonStorage
+
+		tools().isBookingServer = guildId =>
+			getPresets().some(preset => preset.guildId === guildId)
+		toolsChanged()
+
+		cleanup(
+			storage.subscribe(toolsChanged),
+			() => {
+				tools().isBookingServer = undefined
+				toolsChanged()
+			},
+			startReminders(
+				getPresets,
+				() => (storage.cache as Settings | undefined)?.ahead ?? DefaultAhead,
+				(preset, day) =>
+					openMenu(
+						preset.guildId ?? '',
+						getPresets().filter(({ guildId }) => guildId === preset.guildId),
+						{ id: preset.id, day },
+					),
+				savePreset,
+			),
+			watchChoices(),
+			watchEvents(),
+			watchCommands(
+				getPresets,
+				presets => storage.set({ presets }),
+				e => plugin.reportError(e),
+			),
+			getModuleWithImportedPath<{ default: MemoExoticComponent<FC> }>(
+				`${Folder}/ChatInputActions.tsx`,
+				({ default: Actions }) => {
+					cleanup(
+						after(Actions, 'type', tree => insertButton(tree as ReactElement)),
+					)
+				},
+			),
+		)
+	},
+	SettingsComponent,
+})
+
+function savePreset(changed: Preset) {
+	storage.set({
+		presets: getPresets().map(preset =>
+			preset.id === changed.id ? changed : preset,
+		),
+	})
+}
+
+function openMenu(
+	guildId: string,
+	presets: Preset[],
+	start?: { id: string; day: number },
+) {
+	openSheet({
+		presets,
+		start,
+		save: savePreset,
+		finder: {
+			guildId,
+			areas: (storage.cache as Settings | undefined)?.areas?.[guildId],
+			saveAreas: areas => storage.set({ areas: { [guildId]: areas } }),
+		},
+	})
+}
+
+function insertButton(tree: ReactElement) {
+	const node = findInReactFiber(
+		tree,
+		(node): node is { props: { children: ReactNode[] } } =>
+			Array.isArray(node.props?.children),
+	)
+	if (!node) return tree
+
+	// Same element every render, so it can be found again in cached trees
+	button ??= <QuickBookButton key="quick-book" />
+	if (node.props.children.indexOf(button) === -1)
+		node.props.children.push(button)
+
+	return tree
+}
+
+function QuickBookButton() {
+	const [, redraw] = useState(0)
+	const [Button, setButton] = useState(
+		() => lookupModuleWithImportedPath<ButtonModule>(ButtonPath)[0]?.default,
+	)
+
+	// Discord requires it inline, so it may not be initialized on first render
+	useEffect(() => {
+		if (Button) return
+
+		return getModuleWithImportedPath<ButtonModule>(
+			ButtonPath,
+			({ default: Button }) => setButton(() => Button),
+		)
+	}, [Button])
+
+	useEffect(() => {
+		const update = () => redraw(n => n + 1)
+		const unsubscribe = storage.subscribe(update)
+		stores().SelectedChannelStore.addChangeListener(update)
+		return () => {
+			unsubscribe()
+			stores().SelectedChannelStore.removeChangeListener(update)
+		}
+	}, [])
+
+	// Only takes up space in servers you book in
+	const guildId = currentGuild()
+	const all = getPresets()
+	const presets = all.filter(preset => preset.guildId === guildId)
+	// Until something is saved it's shown everywhere, with what to do
+	if (!guildId || !Button || (all.length && !presets.length)) return null
+
+	const Icon =
+		lookupGeneratedIconComponent('CalendarIcon') ??
+		lookupGeneratedIconComponent('ClockIcon') ??
+		lookupGeneratedIconComponent('ChatIcon')
+	if (!Icon) return null
+
+	return (
+		<Button
+			accessibilityLabel="Quick Book"
+			IconComponent={Icon as FC<any>}
+			onPress={() => 
+				openMenu(guildId, presets)
+			}
+		/>
+	)
+}

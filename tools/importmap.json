@@ -1,0 +1,18 @@
+{
+	"@valenced/components/Page": {
+		"global": "valenced.components.Page",
+		"interop": "default"
+	},
+	"@valenced/discord/actions": "valenced.discord.actions",
+	"@valenced/discord/design": "valenced.discord.design",
+	"@valenced/discord/flux": "valenced.discord.flux",
+	"@valenced/discord/utils/modules/finders": "valenced.discord.utils.modules.finders",
+	"@valenced/externals/react-native-clipboard": "valenced.externals.ReactNativeClipboard",
+	"@valenced/json-storage": "valenced.jsonStorage",
+	"@valenced/modules/finders": "valenced.modules.finders",
+	"@valenced/modules/finders/filters": "valenced.modules.finders.filters",
+	"@valenced/patcher": "valenced.patcher",
+	"@valenced/utils/discord": "valenced.utils.discord",
+	"@valenced/utils/error": "valenced.utils.error",
+	"@valenced/utils/react": "valenced.utils.react"
+}

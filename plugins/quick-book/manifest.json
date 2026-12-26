@@ -1,0 +1,13 @@
+{
+	"format": 1,
+	"id": "dev.tibiavision.quick-book",
+	"name": "Quick Book",
+	"description": "Remembers your /book commands, so you can book the same spawn again by picking a day and tapping Book. Also finds which spawns are free.",
+	"author": "Ben",
+	"version": "0.4.2",
+	"dependencies": {
+		"valenced.api": { "version": ">=1 <2" },
+		"discord": { "version": "*" }
+	},
+	"dist": { "script": "index.js" }
+}

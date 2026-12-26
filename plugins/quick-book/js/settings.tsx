@@ -1,0 +1,95 @@
+import Page from '@valenced/components/Page'
+import { Design } from '@valenced/discord/design'
+import { Clipboard } from '@valenced/externals/react-native-clipboard'
+import { useState } from 'react'
+import { ScrollView } from 'react-native'
+import { optionOf, upgrade, weekLabel } from './booking'
+import { debug, debugText, toast } from './discord'
+import type { PluginSettingsComponent } from '@valenced/plugins/types'
+import type { ComponentProps } from 'react'
+import type { Settings } from '.'
+import type { Preset } from './booking'
+
+type Props = ComponentProps<PluginSettingsComponent<{ jsonStorage: Settings }>>
+
+export default function SettingsComponent({
+	api: { jsonStorage: storage },
+}: Props) {
+	const [presets, setPresets] = useState<Preset[]>(
+		(storage.use()?.presets ?? []).map(upgrade),
+	)
+	const [ahead, setAhead] = useState(String(storage.use()?.ahead ?? 51))
+	const update = (presets: Preset[]) => {
+		setPresets(presets)
+		storage.set({ presets })
+	}
+
+	return (
+		<ScrollView keyboardShouldPersistTaps="handled">
+			<Page>
+				<Design.TableRowGroup title="Saved bookings">
+					<Design.TableRow
+						label={
+							presets.length ? `${presets.length} saved` : 'Nothing saved yet'
+						}
+						subLabel="Use /book once as normal and it's saved here. A button then appears by the chat box in that server."
+					/>
+				</Design.TableRowGroup>
+				{presets.map(preset => (
+					<Design.Stack key={preset.id} spacing={8}>
+						<Design.TextInput
+							label={[
+								weekLabel(preset),
+								optionOf(preset.body, 'character'),
+							]
+								.filter(Boolean)
+								.join(' · ')}
+							value={preset.label}
+							onChange={(label: string) =>
+								update(
+									presets.map(p => (p.id === preset.id ? { ...p, label } : p)),
+								)
+							}
+						/>
+						<Design.TableRowGroup>
+							<Design.TableSwitchRow
+								label="Remind me if it's not booked"
+								value={!!preset.remind}
+								onValueChange={(remind: boolean) =>
+									update(
+										presets.map(p => (p.id === preset.id ? { ...p, remind } : p)),
+									)
+								}
+							/>
+						</Design.TableRowGroup>
+						<Design.Button
+							text="Remove"
+							size="sm"
+							variant="secondary"
+							onPress={() => update(presets.filter(p => p.id !== preset.id))}
+						/>
+					</Design.Stack>
+				))}
+				<Design.TextInput
+					label="Hours ahead you can book"
+					value={ahead}
+					onChange={(text: string) => {
+						setAhead(text)
+						const hours = Number(text)
+						if (hours > 0 && hours <= 336) storage.set({ ahead: hours })
+					}}
+				/>
+				<Design.TableRowGroup title="Not working?">
+					<Design.TableRow
+						label="Copy debug info"
+						subLabel={debug.hooked ? 'Watching for /book' : 'NOT watching for /book'}
+						onPress={() => {
+							Clipboard.setString(debugText())
+							toast('Debug info copied')
+						}}
+					/>
+				</Design.TableRowGroup>
+			</Page>
+		</ScrollView>
+	)
+}
