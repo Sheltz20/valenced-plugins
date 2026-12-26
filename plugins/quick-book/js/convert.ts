@@ -1,6 +1,6 @@
-import { formatSchedule } from './format'
+import { formatSchedule } from './timetable'
 import { parseSchedule } from './parser'
-import type { FormatOptions } from './format'
+import type { FormatOptions } from './timetable'
 import type { Embed } from './parser'
 
 export interface MessageRecord {

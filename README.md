@@ -1,11 +1,12 @@
 # Tibia Spawn Booking
 
-Two plugins for [Valenced](https://valenced.app), a modded Discord app for phones. They work with servers where a bot takes spawn bookings through `/book`.
+**Quick Book** is a plugin for [Valenced](https://valenced.app), a modded Discord app for phones. It works with servers where a bot takes spawn bookings through `/book`.
 
-| Plugin | What it does |
-| --- | --- |
-| Quick Book | Books a hunt again in a few taps, shows your bookings, finds free spawns and reminds you to book |
-| Spawn Bookings | Shows booking messages as a clean timetable with the free slots |
+- Books your hunts in a few taps, with the times already filled in
+- Shows everything you have booked
+- Finds free spawns, now or at another time, and books the one you tap
+- Reminds you when a slot can be booked and you haven't yet
+- Shows booking messages as a clean timetable with the free slots
 
 ## Install
 
@@ -16,13 +17,13 @@ Two plugins for [Valenced](https://valenced.app), a modded Discord app for phone
    https://raw.githubusercontent.com/Sheltz20/valenced-plugins/main/index.json
    ```
 
-3. Go back, tap **+**, and install the plugins you want
+3. Go back, tap **+**, and install **Quick Book**
 4. Restart Discord
-5. Quick Book then asks for your character, spawns and times. Nothing is booked during setup
+5. It then asks for your character, spawns and times. Nothing is booked during setup
 
 Modded Discord apps are against Discord's terms, so using one is at your own risk.
 
-## Changing a plugin
+## Making changes
 
 1. Edit the code in `plugins/` and raise `version` in its `manifest.json`
 2. Run `python3 tools/publish.py`

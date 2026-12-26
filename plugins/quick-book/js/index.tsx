@@ -8,6 +8,7 @@ import { findInReactFiber } from '@valenced/utils/react'
 import { useEffect, useState } from 'react'
 import { upgrade } from './booking'
 import { currentGuild, stores, watchBooked, watchChoices, watchCommands, watchEvents } from './discord'
+import { DefaultDisplay, tidyMessages } from './display'
 import { startReminders } from './reminder'
 import SettingsComponent from './settings'
 import { configureSetup, runSetup, showWelcome } from './setup'
@@ -16,6 +17,7 @@ import { tools, toolsChanged } from './tools'
 import type { JsonStorage } from '@valenced/json-storage'
 import type { FC, MemoExoticComponent, ReactElement, ReactNode } from 'react'
 import type { Preset } from './booking'
+import type { DisplaySettings } from './display'
 import type { Favourite } from './finder'
 
 export interface Settings {
@@ -26,6 +28,8 @@ export interface Settings {
 	favourites?: Record<string, Favourite[]>
 	/** Channels you've booked in, by server */
 	bookedIn?: Record<string, string[]>
+	/** How booking messages look */
+	display?: Partial<DisplaySettings>
 	/** The walkthrough was finished */
 	setupDone?: boolean
 	/** Was told about the walkthrough */
@@ -84,6 +88,13 @@ export default plugin<{ jsonStorage: Settings }>({
 					openMenu(guildId, presetsIn(guildId), undefined, page),
 			}),
 			welcome(),
+			tidyMessages(
+				() => ({
+					...DefaultDisplay,
+					...(storage.cache as Settings | undefined)?.display,
+				}),
+				e => plugin.reportError(e),
+			),
 			startReminders(
 				getPresets,
 				getAhead,

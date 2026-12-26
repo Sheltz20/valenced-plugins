@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ScrollView } from 'react-native'
 import { optionOf, upgrade, weekLabel } from './booking'
 import { debug, debugText, toast } from './discord'
+import { DefaultDisplay } from './display'
 import { runSetup } from './setup'
 import type { PluginSettingsComponent } from '@valenced/plugins/types'
 import type { ComponentProps } from 'react'
@@ -19,6 +20,7 @@ export default function SettingsComponent({
 	const [presets, setPresets] = useState<Preset[]>(
 		(storage.use()?.presets ?? []).map(upgrade),
 	)
+	const display = { ...DefaultDisplay, ...storage.use()?.display }
 	const [ahead, setAhead] = useState(String(storage.use()?.ahead ?? 51))
 	// Starts from what's stored, as the walkthrough may have changed it since
 	const update = (change: (presets: Preset[]) => Preset[]) => {
@@ -94,6 +96,35 @@ export default function SettingsComponent({
 						if (hours > 0 && hours <= 336) storage.set({ ahead: hours })
 					}}
 				/>
+				<Design.TableRowGroup
+					title="Booking messages"
+					description="Leave and reopen the channel to see changes."
+				>
+					<Design.TableSwitchRow
+						label="Show as a timetable"
+						value={display.tidy}
+						onValueChange={(tidy: boolean) =>
+							storage.set({ display: { tidy } })
+						}
+					/>
+					<Design.TableSwitchRow
+						label="Show free slots"
+						value={display.showFree}
+						disabled={!display.tidy}
+						onValueChange={(showFree: boolean) =>
+							storage.set({ display: { showFree } })
+						}
+					/>
+					<Design.TableSwitchRow
+						label="Show monster picture"
+						subLabel="Turn off to give the text the full width"
+						value={display.showPicture}
+						disabled={!display.tidy}
+						onValueChange={(showPicture: boolean) =>
+							storage.set({ display: { showPicture } })
+						}
+					/>
+				</Design.TableRowGroup>
 				<Design.TableRowGroup title="Not working?">
 					<Design.TableRow
 						label="Copy debug info"
