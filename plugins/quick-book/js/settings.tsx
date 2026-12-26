@@ -39,7 +39,7 @@ export default function SettingsComponent({
 					/>
 					<Design.TableRow
 						label={presets.length ? 'Run setup again' : 'Set up'}
-						subLabel="Times, reminders and where to look"
+						subLabel="Your times and reminders"
 						arrow
 						onPress={() => runSetup(presets[0]?.id)}
 					/>

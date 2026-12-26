@@ -6,7 +6,7 @@ import { Pressable } from 'react-native'
 import { choiceFor, simple } from './booking'
 import { BookSpawn } from './book-spawn'
 import { checkNow, checkSpawns, nowChoice, rangeOf } from './free'
-import { currentArea, forget, getAreas, MaxChannels, openChannel, scan } from './scan'
+import { currentArea, forget, getAreas, isClaims, MaxChannels, openChannel, scan } from './scan'
 import { ChoiceSteppers } from './stepper'
 import type { Choice, Preset } from './booking'
 import type { Result, Spawn } from './free'
@@ -59,9 +59,12 @@ export function Finder({
 	back,
 }: FinderProps) {
 	const [all] = useState(() => getAreas(guildId))
+	// Then there's nothing to pick
+	const known = all.some(isClaims)
 	const [picked, setPicked] = useState<string[]>(() => {
-		const known = (savedAreas() ?? []).filter(id => all.some(a => a.id === id))
-		return known.length ? known : [currentArea()]
+		if (known) return all.map(({ id }) => id)
+		const saved = (savedAreas() ?? []).filter(id => all.some(a => a.id === id))
+		return saved.length ? saved : [currentArea()]
 	})
 	const [favourites, setFavourites] = useState(savedFavourites)
 	// Not switched on by the first star, or there'd be no list to pick more from
@@ -300,7 +303,12 @@ export function Finder({
 						{`${count(found.failed)} couldn't be read.`}
 					</Design.Text>
 				)}
-				{!busy && !starred && (
+				{known && !starred && channels.length > MaxChannels && (
+					<Design.Text variant="text-sm/normal">
+						{`Only the first ${MaxChannels} of ${channels.length} channels are checked. Star your spawns to always include them.`}
+					</Design.Text>
+				)}
+				{!busy && !starred && !known && (
 					<Design.TableRowGroup
 						title="Where to look"
 						description={

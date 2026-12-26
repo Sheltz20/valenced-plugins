@@ -7,7 +7,7 @@ import { Clipboard } from '@valenced/externals/react-native-clipboard'
 import { useState } from 'react'
 import { optionOf, setTimes, timeLabel, timesOn, weekdayName } from './booking'
 import { currentGuild, debug, debugText, toast } from './discord'
-import { getAreas } from './scan'
+import { getAreas, isClaims } from './scan'
 import { ScrollSheet } from './scroll'
 import { ChoiceSteppers, Stepper } from './stepper'
 import type { Preset } from './booking'
@@ -41,7 +41,6 @@ export function configureSetup(value: SetupEnv) {
 }
 
 type Step = 'book' | 'times' | 'remind' | 'areas' | 'done'
-const Steps: Step[] = ['book', 'times', 'remind', 'areas', 'done']
 const Titles: Record<Step, string> = {
 	book: 'Welcome to Quick Book',
 	times: 'When do you hunt?',
@@ -67,6 +66,11 @@ function Setup({ env, presetId }: { env: SetupEnv; presetId?: string }) {
 
 	const guildId = preset?.guildId ?? currentGuild() ?? ''
 	const [areas] = useState(() => getAreas(guildId))
+	// Nobody has to say where the spawns are if there's a category for them
+	const steps: Step[] = areas.some(isClaims)
+		? ['book', 'times', 'remind', 'done']
+		: ['book', 'times', 'remind', 'areas', 'done']
+	const last = steps[steps.length - 2]
 	const [picked, setPicked] = useState<string[]>(() => {
 		const saved = (env.getAreas(guildId) ?? []).filter(id =>
 			areas.some(area => area.id === id),
@@ -85,7 +89,7 @@ function Setup({ env, presetId }: { env: SetupEnv; presetId?: string }) {
 		setPreset(changed)
 		env.savePreset(changed)
 	}
-	const go = (by: number) => setStep(Steps[Steps.indexOf(step) + by]!)
+	const go = (by: number) => setStep(steps[steps.indexOf(step) + by]!)
 
 	const page = () => {
 		if (step === 'book' || !preset)
@@ -247,10 +251,8 @@ function Setup({ env, presetId }: { env: SetupEnv; presetId?: string }) {
 	const next = () => {
 		// Kept even if it's off, so it doesn't turn on by itself later
 		if (step === 'remind') save({ ...preset!, remind })
-		if (step === 'areas') {
-			env.saveAreas(guildId, picked)
-			env.finish()
-		}
+		if (step === 'areas') env.saveAreas(guildId, picked)
+		if (step === last) env.finish()
 		go(1)
 	}
 	const middle = !!preset && step !== 'book' && step !== 'done'
@@ -261,7 +263,7 @@ function Setup({ env, presetId }: { env: SetupEnv; presetId?: string }) {
 				<Design.BottomSheetTitleHeader
 					title={Titles[preset ? step : 'book']}
 					subtitle={
-						step === 'done' ? undefined : `Step ${Steps.indexOf(step) + 1} of 4`
+						step === 'done' ? undefined : `Step ${steps.indexOf(step) + 1} of ${steps.length - 1}`
 					}
 				/>
 			}
@@ -269,7 +271,7 @@ function Setup({ env, presetId }: { env: SetupEnv; presetId?: string }) {
 			{page()}
 			{middle && (
 				<Design.Button
-					text={step === 'areas' ? 'Finish' : 'Next'}
+					text={step === last ? 'Finish' : 'Next'}
 					disabled={step === 'areas' && areas.length > 0 && !picked.length}
 					onPress={next}
 				/>

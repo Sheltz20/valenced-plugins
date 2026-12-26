@@ -46,8 +46,19 @@ const seen = new Map<string, { at: number; spawns: Spawn[] }>()
 const sleep = (ms: number) =>
 	new Promise<void>(resolve => setTimeout(resolve, ms))
 
-/** The categories with text channels you can open */
+/** A category that's only for booking. Its name may have emojis or symbols around it. */
+export const isClaims = ({ name }: Area) =>
+	name.toLowerCase().replace(/[^a-z]/g, '').indexOf('respawnclaim') !== -1
+
+/** The booking categories if there are any, otherwise all of them to pick from */
 export function getAreas(guildId: string): Area[] {
+	const all = allAreas(guildId)
+	const claims = all.filter(isClaims)
+	return claims.length ? claims : all
+}
+
+/** The categories with text channels you can open */
+function allAreas(guildId: string): Area[] {
 	const areas: Area[] = []
 	const entries =
 		channelStores().GuildChannelStore.getChannels(guildId)?.SELECTABLE ?? []

@@ -3,7 +3,7 @@ import { Design } from '@valenced/discord/design'
 import { useEffect, useRef, useState } from 'react'
 import { myId } from './discord'
 import { charactersOf, clock, dayOf, length, myBookings, plain } from './free'
-import { forget, getAreas, MaxChannels, openChannel, scan } from './scan'
+import { forget, getAreas, isClaims, MaxChannels, openChannel, scan } from './scan'
 import { ScrollSheet } from './scroll'
 import type { Preset } from './booking'
 import type { FinderProps } from './finder'
@@ -41,7 +41,9 @@ export function MyBookings({
 			...savedFavourites().map(({ channelId }) => channelId),
 		]
 		const all = getAreas(guildId)
-		const saved = savedAreas() ?? []
+		const saved = all.some(isClaims)
+			? all.map(({ id }) => id)
+			: (savedAreas() ?? [])
 		// Without any picked, the categories you book in
 		const areas = saved.length
 			? saved
