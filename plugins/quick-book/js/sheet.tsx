@@ -30,10 +30,12 @@ interface SheetProps {
 	save(preset: Preset): void
 	/** Opens on this hunt and day */
 	start?: { id: string; day: number }
+	/** Opens straight on this search */
+	page?: 'now'
 	finder: Omit<FinderProps, 'back' | 'live' | 'preset' | 'sheetKey'>
 }
 
-function QuickBookSheet({ presets: initial, save, start, finder }: SheetProps) {
+function QuickBookSheet({ presets: initial, save, start, page, finder }: SheetProps) {
 	const [presets, setPresets] = useState(initial)
 	const [preset, setPreset] = useState<Preset | undefined>(
 		start
@@ -50,7 +52,9 @@ function QuickBookSheet({ presets: initial, save, start, finder }: SheetProps) {
 			: { day: 0 },
 	)
 	const [busy, setBusy] = useState(false)
-	const [finding, setFinding] = useState<'now' | 'time' | 'mine'>()
+	const [finding, setFinding] = useState<'now' | 'time' | 'mine' | undefined>(
+		page,
+	)
 	const change = (change: Partial<Choice>) =>
 		setChoice(choice => ({ ...choice, ...change }))
 

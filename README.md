@@ -18,7 +18,7 @@ Two plugins for [Valenced](https://valenced.app), a modded Discord app for phone
 
 3. Go back, tap **+**, and install the plugins you want
 4. Restart Discord
-5. For Quick Book, send one normal `/book`. It's saved, and a button appears by the chat box
+5. Quick Book then walks you through setting it up, starting with one normal `/book`
 
 Modded Discord apps are against Discord's terms, so using one is at your own risk.
 

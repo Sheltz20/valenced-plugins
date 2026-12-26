@@ -10,6 +10,7 @@ import { upgrade } from './booking'
 import { currentGuild, stores, watchBooked, watchChoices, watchCommands, watchEvents } from './discord'
 import { startReminders } from './reminder'
 import SettingsComponent from './settings'
+import { configureSetup, runSetup, showWelcome } from './setup'
 import { openSheet } from './sheet'
 import { tools, toolsChanged } from './tools'
 import type { JsonStorage } from '@valenced/json-storage'
@@ -25,11 +26,17 @@ export interface Settings {
 	favourites?: Record<string, Favourite[]>
 	/** Channels you've booked in, by server */
 	bookedIn?: Record<string, string[]>
+	/** The walkthrough was finished */
+	setupDone?: boolean
+	/** Was told about the walkthrough */
+	welcomed?: boolean
 	/** How many hours ahead the bot lets you book */
 	ahead?: number
 }
 
 export const DefaultAhead = 51
+const WelcomeDelay = 5000
+const SetupDelay = 1500
 
 const Folder = 'modules/chat_input/native/action_buttons'
 const ButtonPath = `${Folder}/ChatInputActionButton.tsx`
@@ -63,13 +70,25 @@ export default plugin<{ jsonStorage: Settings }>({
 				tools().isBookingServer = undefined
 				toolsChanged()
 			},
+			configureSetup({
+				getPresets,
+				savePreset,
+				getAhead,
+				setAhead: ahead => storage.set({ ahead }),
+				getAreas: savedAreas,
+				saveAreas,
+				finish: () => storage.set({ setupDone: true }),
+				openFree: guildId =>
+					openMenu(guildId, presetsIn(guildId), undefined, 'now'),
+			}),
+			welcome(),
 			startReminders(
 				getPresets,
-				() => (storage.cache as Settings | undefined)?.ahead ?? DefaultAhead,
+				getAhead,
 				(preset, day) =>
 					openMenu(
 						preset.guildId ?? '',
-						getPresets().filter(({ guildId }) => guildId === preset.guildId),
+						presetsIn(preset.guildId),
 						{ id: preset.id, day },
 					),
 				savePreset,
@@ -83,7 +102,13 @@ export default plugin<{ jsonStorage: Settings }>({
 			watchEvents(),
 			watchCommands(
 				getPresets,
-				presets => storage.set({ presets }),
+				presets => {
+					const first = !getPresets().length
+					storage.set({ presets })
+					// Once the bot has had a moment to answer
+					if (first && !(storage.cache as Settings).setupDone)
+						setTimeout(() => runSetup(presets[0]!.id), SetupDelay)
+				},
 				e => plugin.reportError(e),
 			),
 			getModuleWithImportedPath<{ default: MemoExoticComponent<FC> }>(
@@ -98,6 +123,30 @@ export default plugin<{ jsonStorage: Settings }>({
 	},
 	SettingsComponent,
 })
+
+const presetsIn = (guildId?: string) =>
+	getPresets().filter(preset => preset.guildId === guildId)
+
+const getAhead = () =>
+	(storage.cache as Settings | undefined)?.ahead ?? DefaultAhead
+
+const savedAreas = (guildId: string) =>
+	(storage.cache as Settings | undefined)?.areas?.[guildId]
+
+const saveAreas = (guildId: string, areas: string[]) => {
+	storage.set({ areas: { [guildId]: areas } })
+}
+
+/** Offers the walkthrough once, to people who haven't used it yet */
+function welcome() {
+	const timer = setTimeout(() => {
+		const settings = storage.cache as Settings | undefined
+		if (!settings || settings.welcomed || getPresets().length) return
+		storage.set({ welcomed: true })
+		showWelcome()
+	}, WelcomeDelay)
+	return () => clearTimeout(timer)
+}
 
 const bookedIn = (guildId: string) =>
 	(storage.cache as Settings | undefined)?.bookedIn?.[guildId] ?? []
@@ -114,15 +163,17 @@ function openMenu(
 	guildId: string,
 	presets: Preset[],
 	start?: { id: string; day: number },
+	page?: 'now',
 ) {
 	openSheet({
 		presets,
 		start,
+		page,
 		save: savePreset,
 		finder: {
 			guildId,
-			savedAreas: () => (storage.cache as Settings | undefined)?.areas?.[guildId],
-			saveAreas: areas => storage.set({ areas: { [guildId]: areas } }),
+			savedAreas: () => savedAreas(guildId),
+			saveAreas: areas => saveAreas(guildId, areas),
 			bookedIn: () => bookedIn(guildId),
 			savedFavourites: () =>
 				(storage.cache as Settings | undefined)?.favourites?.[guildId] ?? [],
@@ -191,12 +242,11 @@ function QuickBookButton() {
 		<Button
 			accessibilityLabel="Quick Book"
 			IconComponent={Icon as FC<any>}
-			onPress={() => 
-				openMenu(
-					guildId,
-					getPresets().filter(preset => preset.guildId === guildId),
-				)
-			}
+			onPress={() => {
+				const presets = presetsIn(guildId)
+				if (presets.length) openMenu(guildId, presets)
+				else runSetup()
+			}}
 		/>
 	)
 }

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ScrollView } from 'react-native'
 import { optionOf, upgrade, weekLabel } from './booking'
 import { debug, debugText, toast } from './discord'
+import { runSetup } from './setup'
 import type { PluginSettingsComponent } from '@valenced/plugins/types'
 import type { ComponentProps } from 'react'
 import type { Settings } from '.'
@@ -19,7 +20,9 @@ export default function SettingsComponent({
 		(storage.use()?.presets ?? []).map(upgrade),
 	)
 	const [ahead, setAhead] = useState(String(storage.use()?.ahead ?? 51))
-	const update = (presets: Preset[]) => {
+	// Starts from what's stored, as the walkthrough may have changed it since
+	const update = (change: (presets: Preset[]) => Preset[]) => {
+		const presets = change((storage.cache?.presets ?? []).map(upgrade) as Preset[])
 		setPresets(presets)
 		storage.set({ presets })
 	}
@@ -34,6 +37,12 @@ export default function SettingsComponent({
 						}
 						subLabel="Use /book once as normal and it's saved here. A button then appears by the chat box in that server."
 					/>
+					<Design.TableRow
+						label={presets.length ? 'Run setup again' : 'Set up'}
+						subLabel="Times, reminders and where to look"
+						arrow
+						onPress={() => runSetup(presets[0]?.id)}
+					/>
 				</Design.TableRowGroup>
 				{presets.map(preset => (
 					<Design.Stack key={preset.id} spacing={8}>
@@ -46,7 +55,7 @@ export default function SettingsComponent({
 								.join(' · ')}
 							value={preset.label}
 							onChange={(label: string) =>
-								update(
+								update(presets =>
 									presets.map(p => (p.id === preset.id ? { ...p, label } : p)),
 								)
 							}
@@ -56,7 +65,7 @@ export default function SettingsComponent({
 								label="Remind me if it's not booked"
 								value={!!preset.remind}
 								onValueChange={(remind: boolean) =>
-									update(
+									update(presets =>
 										presets.map(p => (p.id === preset.id ? { ...p, remind } : p)),
 									)
 								}
@@ -66,7 +75,7 @@ export default function SettingsComponent({
 							text="Remove"
 							size="sm"
 							variant="secondary"
-							onPress={() => update(presets.filter(p => p.id !== preset.id))}
+							onPress={() => update(presets => presets.filter(p => p.id !== preset.id))}
 						/>
 					</Design.Stack>
 				))}

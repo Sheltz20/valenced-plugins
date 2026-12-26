@@ -4,7 +4,7 @@ import type { Choice, Preset } from './booking'
 
 type Step = [text: string, onPress: () => void, disabled?: boolean]
 
-function Stepper({ label, steps }: { label: string; steps: Step[] }) {
+export function Stepper({ label, steps }: { label: string; steps: Step[] }) {
 	return (
 		<Design.Stack spacing={8}>
 			<Design.Text variant="text-md/semibold">{label}</Design.Text>
@@ -34,19 +34,22 @@ export function ChoiceSteppers({
 }: {
 	choice: Choice
 	preset?: Preset
-	setDay(day: number): void
+	/** Leave out to only pick a time */
+	setDay?(day: number): void
 	change(change: Partial<Choice>): void
 }) {
 	const { day, start, duration } = choice
 	return (
 		<>
-			<Stepper
-				label={dayLabel(day)}
-				steps={[
-					['Earlier day', () => setDay(day - 1), day <= 0],
-					['Later day', () => setDay(day + 1)],
-				]}
-			/>
+			{setDay && (
+				<Stepper
+					label={dayLabel(day)}
+					steps={[
+						['Earlier day', () => setDay(day - 1), day <= 0],
+						['Later day', () => setDay(day + 1)],
+					]}
+				/>
+			)}
 			{start !== undefined && (
 				<Stepper
 					label={`Time: ${

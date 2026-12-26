@@ -139,11 +139,17 @@ export const isUsual = (preset: Preset, choice: Choice, now?: Date) =>
 	sameTimes(choice, timesOn(preset, weekdayOf(choice.day, now)))
 
 /** Remembers this time for the chosen weekday */
-export function setWeekday(preset: Preset, choice: Choice, now?: Date): Preset {
-	const { start, duration } = choice
+export const setWeekday = (preset: Preset, choice: Choice, now?: Date) =>
+	setTimes(preset, weekdayOf(choice.day, now), choice)
+
+export function setTimes(
+	preset: Preset,
+	weekday: number,
+	{ start, duration }: Times,
+): Preset {
 	const byWeekday = { ...preset.byWeekday }
-	const weekday = weekdayOf(choice.day, now)
-	if (sameTimes(choice, usualTimes(preset))) delete byWeekday[weekday]
+	if (sameTimes({ start, duration }, usualTimes(preset)))
+		delete byWeekday[weekday]
 	else byWeekday[weekday] = { start, duration }
 	return { ...preset, byWeekday }
 }
