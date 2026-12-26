@@ -4,7 +4,7 @@
 	"name": "Quick Book",
 	"description": "Remembers your /book commands, so you can book the same spawn again by picking a day and tapping Book. Also shows your bookings, free spawns and a clean timetable.",
 	"author": "Ben",
-	"version": "0.9.0",
+	"version": "0.9.1",
 	"dependencies": {
 		"valenced.api": { "version": ">=1 <2" },
 		"discord": { "version": "*" }

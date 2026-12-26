@@ -201,6 +201,21 @@ function openMenu(
 	})
 }
 
+/** Only takes up space in servers you book in, or everywhere until something is saved */
+export function isButtonShown() {
+	const guildId = currentGuild()
+	return !!guildId && (!getPresets().length || presetsIn(guildId).length > 0)
+}
+
+/** What the button does. The PC version has its own button. */
+export function openQuickBook() {
+	const guildId = currentGuild()
+	if (!guildId) return
+	const presets = presetsIn(guildId)
+	if (presets.length) openMenu(guildId, presets)
+	else runSetup()
+}
+
 function insertButton(tree: ReactElement) {
 	const node = findInReactFiber(
 		tree,
@@ -243,12 +258,7 @@ function QuickBookButton() {
 		}
 	}, [])
 
-	// Only takes up space in servers you book in
-	const guildId = currentGuild()
-	const all = getPresets()
-	const presets = all.filter(preset => preset.guildId === guildId)
-	// Until something is saved it's shown everywhere, with what to do
-	if (!guildId || !Button || (all.length && !presets.length)) return null
+	if (!Button || !isButtonShown()) return null
 
 	const Icon =
 		lookupGeneratedIconComponent('CalendarIcon') ??
@@ -260,11 +270,7 @@ function QuickBookButton() {
 		<Button
 			accessibilityLabel="Quick Book"
 			IconComponent={Icon as FC<any>}
-			onPress={() => {
-				const presets = presetsIn(guildId)
-				if (presets.length) openMenu(guildId, presets)
-				else runSetup()
-			}}
+			onPress={openQuickBook}
 		/>
 	)
 }

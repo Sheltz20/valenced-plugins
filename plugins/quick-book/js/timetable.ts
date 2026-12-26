@@ -85,7 +85,8 @@ export function formatSchedule(
 			const nextDay = sameDate(booking.start, day.start)
 				? ''
 				: ` (${Weekdays[date(booking.start).getDay()]})`
-			const mark = isMine(booking) ? '⭐ ' : booking === current ? '🔴 ' : ''
+			// No dot here, as the bot puts its own online/offline dot after the name
+			const mark = isMine(booking) ? '⭐ ' : ''
 			out.push(
 				`\`${time(booking.start)}–${time(booking.end)}\`  ${mark}**${booking.player}**${nextDay}`,
 			)

@@ -49,7 +49,7 @@ export const stores = () =>
 export const debug: Record<string, unknown> = { hooked: false }
 
 export const debugText = () =>
-	JSON.stringify({ version: '0.9.0', ...debug }, null, 2)
+	JSON.stringify({ version: '0.9.1', ...debug }, null, 2)
 
 /** Told where a booking was made, to know where to look for yours */
 let onBooked: ((guildId: string, channelId: string) => void) | undefined
